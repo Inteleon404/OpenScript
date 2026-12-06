@@ -67,7 +67,7 @@
       <a href="https://github.com/ShutdownRepo">
         <img src="https://github.com/ShutdownRepo.png" width="80" height="80" alt="ShutdownRepo"/>
         <br />
-        <strong>bytes-Knight</strong>
+        <strong>ShutdownRepo</strong>
       </a>
     </td>
   </tr>
