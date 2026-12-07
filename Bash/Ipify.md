@@ -2,6 +2,9 @@
 
 VPN IP in the XFCE panel next to the network icon. Click to copy.
 
+- VPN on: green shield + IP
+- VPN off: grey shield only (or hidden with `--hide`)
+
 ## Install / update
 
 ```bash
@@ -9,8 +12,9 @@ cd ~/tools/ipify
 awk '/<!-- install.sh:start -->/{f=1;next} f&&/^```bash$/{p=1;next} p&&/^```$/{exit} p' README.md > install.sh
 chmod +x install.sh
 
-./install.sh                    # hide when VPN is off
-./install.sh --show-off         # show "VPN off" when disconnected
+./install.sh                    # default: show icon when VPN is off
+./install.sh --hide             # hide completely when VPN is off
+./install.sh --show             # back to default
 ./install.sh --font-size 11
 ./install.sh --interface tun1   # or: auto
 ```
@@ -33,8 +37,8 @@ Alias: `alias lhost='ipify --ip'`
 `~/.config/ipify/config` (applies within 1 second):
 
 ```bash
-sed -i 's/^SHOW_WHEN_OFF=[^ ]*/SHOW_WHEN_OFF=true/'  ~/.config/ipify/config   # show when off
-sed -i 's/^SHOW_WHEN_OFF=[^ ]*/SHOW_WHEN_OFF=false/' ~/.config/ipify/config   # hide when off
+sed -i 's/^HIDE_WHEN_OFF=[^ ]*/HIDE_WHEN_OFF=true/'  ~/.config/ipify/config   # hide when off
+sed -i 's/^HIDE_WHEN_OFF=[^ ]*/HIDE_WHEN_OFF=false/' ~/.config/ipify/config   # show icon when off
 ```
 
 Move widget: Panel > Panel Preferences > Items > Generic Monitor > arrows.
@@ -49,7 +53,7 @@ Restores Kali's original VPN widget.
 
 ## Fixes
 
-- **Nothing shows:** run `ipify`. If it prints the IP, run `./install.sh` again.
+- **Nothing shows:** run `ipify`. If it prints markup, run `./install.sh` again.
 - **Shows `(genmon)`:** right-click > Properties > untick Label.
 - **OpenVPN `No tls-client or tls-server` error:** the `.ovpn` is empty. Check with `ls -l`, then re-download it. Never use `--allow-deprecated-insecure-static-crypto`.
 - **Kali's widget shows `VPN: XXX`:** OpenVPN 2.7 DCO. Ipify fixes it, or use `openvpn --disable-dco`.
@@ -67,7 +71,7 @@ Restores Kali's original VPN widget.
 ```bash
 #!/usr/bin/env bash
 # Ipify - VPN IP in the Kali XFCE panel
-# Usage: ./install.sh [--show-off|--hide-off] [--font-size N] [--interface IFACE|auto] [--uninstall]
+# Usage: ./install.sh [--hide|--show] [--font-size N] [--interface IFACE|auto] [--uninstall]
 set -euo pipefail
 
 BIN="$HOME/.local/bin/ipify"
@@ -77,15 +81,15 @@ CONF="$CONF_DIR/config"
 STATE="$CONF_DIR/state"
 KALI_WIDGET="/usr/share/kali-themes/xfce4-panel-genmon-vpnip.sh"
 
-SHOW_OFF=""; IFACE=""; IFACE_SET=false; FONT_SIZE=12; UNINSTALL=false
+HIDE=""; IFACE=""; IFACE_SET=false; FONT_SIZE=12; UNINSTALL=false
 
 die() { echo "error: $*" >&2; exit 1; }
 ok()  { echo "  [ok] $*"; }
 
 while (( $# )); do
     case "$1" in
-        --show-off)  SHOW_OFF=true ;;
-        --hide-off)  SHOW_OFF=false ;;
+        --hide)      HIDE=true ;;
+        --show)      HIDE=false ;;
         --font-size) [[ "${2:-}" =~ ^[0-9]+$ ]] || die "--font-size needs a number"
                      FONT_SIZE="$2"; shift ;;
         --interface) [[ -n "${2:-}" ]] || die "--interface needs a value"
@@ -163,13 +167,14 @@ write_script() {
     cat > "$BIN" <<'SCRIPT'
 #!/usr/bin/env bash
 # ipify - VPN IP for the XFCE panel
+#   VPN on : icon + IP (click to copy)
+#   VPN off: icon only, or hidden if HIDE_WHEN_OFF=true
 # Usage: ipify [--ip | --copy] [IFACE]
 set -uo pipefail
 
 SELF="$(readlink -f "$0")"
-SHOW_WHEN_OFF=false
+HIDE_WHEN_OFF=false
 INTERFACE=""
-OFF_LABEL="VPN off"
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/ipify/config"
 [[ -r "$CONF" ]] && source "$CONF"
 
@@ -177,7 +182,7 @@ mode=panel
 case "${1:-}" in
     --ip)      mode=ip;   shift ;;
     --copy)    mode=copy; shift ;;
-    -h|--help) sed -n '3p' "$SELF"; exit 0 ;;
+    -h|--help) sed -n '5p' "$SELF"; exit 0 ;;
 esac
 [[ -n "${1:-}" ]] && INTERFACE="$1"
 
@@ -208,12 +213,12 @@ case "$mode" in
             printf '<tool>VPN connected\nInterface: %s\nAddress: %s\n\nClick to copy</tool>\n' "$iface" "$cidr"
             echo "<txtclick>$SELF --copy $iface</txtclick>"
             echo "<iconclick>$SELF --copy $iface</iconclick>"
-        elif [[ "$SHOW_WHEN_OFF" == true ]]; then
-            echo "<icon>ipify-off</icon>"
-            echo "<txt><span font_weight=\"bold\" foreground=\"#9ca3af\"> $OFF_LABEL</span></txt>"
-            echo "<tool>No VPN connected</tool>"
-        else
+        elif [[ "$HIDE_WHEN_OFF" == true ]]; then
             echo "<txt></txt>"
+        else
+            echo "<icon>ipify-off</icon>"
+            echo "<txt></txt>"
+            echo "<tool>VPN disconnected</tool>"
         fi
         ;;
 esac
@@ -221,16 +226,20 @@ SCRIPT
     chmod +x "$BIN"
 }
 
+# Rewrites the config, keeping existing values unless a flag overrides them
 write_config() {
-    [[ -f "$CONF" ]] || cat > "$CONF" <<'EOF'
+    local hide=false iface=""
+    if [[ -f "$CONF" ]]; then
+        hide="$(sed -n 's/^HIDE_WHEN_OFF=\([^ ]*\).*/\1/p' "$CONF")"
+        iface="$(sed -n 's/^INTERFACE=\([^ ]*\).*/\1/p' "$CONF")"
+    fi
+    [[ -n "$HIDE" ]]           && hide="$HIDE"
+    [[ "$IFACE_SET" == true ]] && iface="$IFACE"
+    cat > "$CONF" <<EOF
 # Ipify config - changes apply within 1 second
-SHOW_WHEN_OFF=false   # true = show "VPN off" when disconnected
-INTERFACE=            # empty = auto (tun*, tap*, wg*, ppp*)
-OFF_LABEL="VPN off"
+HIDE_WHEN_OFF=${hide:-false}   # true = hide completely when VPN is off
+INTERFACE=$iface               # empty = auto (tun*, tap*, wg*, ppp*)
 EOF
-    [[ -n "$SHOW_OFF" ]]       && sed -i "s|^SHOW_WHEN_OFF=[^ ]*|SHOW_WHEN_OFF=$SHOW_OFF|" "$CONF"
-    [[ "$IFACE_SET" == true ]] && sed -i "s|^INTERFACE=[^ ]*|INTERFACE=$IFACE|" "$CONF"
-    return 0
 }
 
 # -- Install --------------------------------------------------
@@ -275,6 +284,7 @@ do_install() {
 
     panel_start
     ok "widget plugin-$id -> $BIN ($font)"
+    ok "when VPN is off: $(grep -q '^HIDE_WHEN_OFF=true' "$CONF" && echo hidden || echo icon only)"
     echo "  VPN IP: $("$BIN" --ip || echo 'not connected')"
 }
 
