@@ -1,11 +1,11 @@
 # vpn-indicator
 
-> Show your VPN IP in the Kali Linux / XFCE top panel, right next to the network icon. One click copies it.
+Show your VPN IP in the Kali Linux / XFCE top panel, right next to the network icon. One click copies it.
 
 | State | Panel |
 |---|---|
-| Connected | 🛡 + green dot · **10.200.134.8** (click to copy) |
-| Disconnected | hidden, or 🛡 + red dot · **VPN off** with `--show-off` |
+| Connected | Shield icon with a green dot, followed by the IP in bold, e.g. **10.200.134.8** |
+| Disconnected | Hidden by default, or a grey shield with a red dot and **VPN off** when using `--show-off` |
 
 ---
 
@@ -17,25 +17,27 @@
 4. [Usage](#usage)
 5. [Installer options](#installer-options)
 6. [Configuration](#configuration)
-7. [How it works](#how-it-works)
-8. [Uninstall](#uninstall)
-9. [Troubleshooting](#troubleshooting)
-10. [File layout](#file-layout)
-11. [Source: install.sh](#source-installsh)
-12. [License](#license)
+7. [Appearance](#appearance)
+8. [How it works](#how-it-works)
+9. [Uninstall](#uninstall)
+10. [Troubleshooting](#troubleshooting)
+11. [File layout](#file-layout)
+12. [Source: install.sh](#source-installsh)
+13. [License](#license)
 
 ---
 
 ## Features
 
-- **Live VPN IP** in the panel, refreshed every second
-- **Click to copy:** click the IP or the icon; a notification confirms it
-- **Clean design:** outline shield and lock icon, green or red status dot, bold IP
-- **Two disconnected modes:** hide the widget, or show a "VPN off" state
-- **Auto-detection:** OpenVPN (including 2.7 DCO), WireGuard, TAP and PPP
-- **Replaces Kali's built-in "VPN: XXX" widget** in the same place, no duplicates
-- **Scriptable:** `LHOST=$(vpn-status --ip)`
-- **Clean uninstall** that restores the original Kali widget
+- Live VPN IP in the panel, refreshed every second
+- Click the IP or the icon to copy it; a notification confirms it
+- Outline shield and lock icon with a green or red status dot
+- IP shown in the system default font, bold, 12 pt
+- Two disconnected modes: hide the widget, or show a "VPN off" state
+- Detects OpenVPN (including 2.7 DCO), WireGuard, TAP and PPP
+- Replaces Kali's built-in "VPN: XXX" widget in the same place, with no duplicates
+- Scriptable: `LHOST=$(vpn-status --ip)`
+- Clean uninstall that restores the original widget, command and font
 
 ---
 
@@ -66,14 +68,15 @@ chmod +x install.sh
 ./install.sh --show-off   # or show a grey "VPN off" state
 ```
 
-> Run it as your **normal user**, not with `sudo`. The script asks for `sudo` itself, and only to install missing packages.
+Run it as your normal user, not with `sudo`. The script asks for `sudo` itself, and only to install missing packages.
 
 The installer:
 
 1. Checks for an XFCE session and installs missing packages
 2. Installs the icons, the `vpn-status` script and a config file
 3. Stops the panel, then reuses your existing widget, replaces Kali's VPN widget, or adds a new one
-4. Restarts the panel and prints the current output
+4. Applies the system default font in bold at 12 pt
+5. Restarts the panel and prints the current output
 
 You can run it again at any time. It updates the existing widget instead of adding a second one.
 
@@ -81,13 +84,13 @@ You can run it again at any time. It updates the existing widget instead of addi
 
 ## Usage
 
-1. Connect your VPN and **keep that terminal open**:
+1. Connect your VPN and keep that terminal open:
    ```bash
    sudo openvpn ~/Desktop/lab.ovpn
    ```
 2. Within a second the shield icon and your VPN IP appear in the panel.
-3. **Click** the IP or icon to copy it.
-4. **Hover** to see the interface name and the subnet.
+3. Click the IP or the icon to copy it.
+4. Hover to see the interface name and the subnet.
 5. Stop the VPN with `Ctrl+C`. The widget hides, or shows "VPN off".
 
 ### Command line
@@ -95,12 +98,12 @@ You can run it again at any time. It updates the existing widget instead of addi
 | Command | Description |
 |---|---|
 | `vpn-status` | Print panel markup (used by the widget) |
-| `vpn-status --ip` | Print the bare VPN IP, or exit code 1 if disconnected |
+| `vpn-status --ip` | Print the bare VPN IP, or exit with code 1 if disconnected |
 | `vpn-status --copy` | Copy the VPN IP to the clipboard |
 | `vpn-status tun1` | Watch a specific interface |
 | `vpn-status --help` | Show help |
 
-Handy for exploits and reverse shells:
+Useful for exploits and reverse shells:
 
 ```bash
 LHOST=$(vpn-status --ip)
@@ -121,6 +124,7 @@ alias lhost='vpn-status --ip'
 |---|---|
 | `--show-off` | Show a grey "VPN off" state when disconnected |
 | `--hide-off` | Hide the widget when disconnected (default) |
+| `--font-size N` | Font size in points (default `12`) |
 | `--interface IFACE` | Watch one interface, e.g. `tun0`; `auto` restores auto-detection |
 | `--panel ID` | Panel for a new widget if none exists (default `panel-1`) |
 | `--uninstall` | Remove everything and restore the original widget |
@@ -138,7 +142,7 @@ INTERFACE=               # empty = auto-detect tun*, tap*, wg*, ppp*
 OFF_LABEL="VPN off"      # text for the disconnected state
 ```
 
-Changes apply **within one second**, with no restart:
+Changes apply within one second, with no restart:
 
 ```bash
 # show "VPN off" when disconnected
@@ -148,19 +152,30 @@ sed -i 's/^SHOW_WHEN_OFF=.*/SHOW_WHEN_OFF=true/' ~/.config/vpn-indicator/config
 sed -i 's/^SHOW_WHEN_OFF=.*/SHOW_WHEN_OFF=false/' ~/.config/vpn-indicator/config
 ```
 
-### Appearance
+---
 
-- **Font and size:** right-click the widget → **Properties** → **Font**
-- **Position:** right-click the panel → **Panel → Panel Preferences → Items**, select **Generic Monitor**, use the arrows
+## Appearance
+
+The installer uses the system default UI font, the one set in **Settings > Appearance > Fonts**, in bold at 12 pt. For example, if your system font is `Cantarell 11`, the widget uses `Cantarell Bold 12`.
+
+Change the size:
+
+```bash
+./install.sh --font-size 11
+```
+
+If you change the system font later, run `./install.sh` again to pick it up.
+
+To move the widget, right-click the panel, open **Panel > Panel Preferences > Items**, select **Generic Monitor**, and use the arrows.
 
 ---
 
 ## How it works
 
-- **Generic Monitor (genmon)** runs `vpn-status` every 1000 ms and renders its output tags (`<icon>`, `<txt>`, `<tool>`, `<txtclick>`).
-- **Detection is address-based** (`ip -4 -o addr show`), not device-type based. That is why it works with **OpenVPN 2.7 DCO** devices, which Kali's built-in widget does not recognise.
-- **genmon 4.3+ stores its settings in xfconf**, not in `genmon-N.rc` files. A running panel writes its settings back when it exits, so the installer **stops the panel first**, writes the settings, then starts it again. A legacy `.rc` file is also written for older genmon versions.
-- The installer records the widget ID and the original command in `~/.config/vpn-indicator/state` so `--uninstall` can restore it.
+- Generic Monitor (genmon) runs `vpn-status` every 1000 ms and renders its output tags (`<icon>`, `<txt>`, `<tool>`, `<txtclick>`).
+- Detection is address-based (`ip -4 -o addr show`), not based on the device type. That is why it works with OpenVPN 2.7 DCO devices, which Kali's built-in widget does not recognise.
+- genmon 4.3 and later store their settings in xfconf, not in `genmon-N.rc` files. A running panel writes its settings back when it exits, so the installer stops the panel first, writes the settings, then starts it again. A legacy `.rc` file is also written for older genmon versions.
+- The installer records the widget ID, original command and original font in `~/.config/vpn-indicator/state` so `--uninstall` can restore them.
 
 ---
 
@@ -170,34 +185,41 @@ sed -i 's/^SHOW_WHEN_OFF=.*/SHOW_WHEN_OFF=false/' ~/.config/vpn-indicator/config
 ./install.sh --uninstall
 ```
 
-This removes the script, icons and config. If the installer replaced Kali's widget, that widget is restored. If it added a new widget, the widget is removed.
+This removes the script, icons and config. If the installer replaced Kali's widget, that widget is restored with its original command and font. If it added a new widget, the widget is removed.
 
 ---
 
 ## Troubleshooting
 
 **Nothing appears while connected**
+
 ```bash
 vpn-status                     # should print the IP
 xfconf-query -c xfce4-panel -l -v | grep command
 ```
-The widget's `command` must be `~/.local/bin/vpn-status`. If it isn't, run `./install.sh` again.
+
+The widget's `command` must be `~/.local/bin/vpn-status`. If it is not, run `./install.sh` again.
 
 **Widget shows `(genmon)`**
-Right-click it → **Properties** → untick **Label**.
+
+Right-click it, open **Properties**, and untick **Label**.
 
 **Kali's widget shows `VPN: XXX` while connected**
+
 OpenVPN 2.7 creates `tun0` as a DCO device, which Kali's script does not detect. Installing vpn-indicator fixes this. The other option is to run OpenVPN with `--disable-dco`.
 
 **OpenVPN: `No tls-client or tls-server option in configuration`**
-The `.ovpn` file is empty or incomplete. Check with `ls -l file.ovpn`, then download it again from your lab platform. Do **not** use `--allow-deprecated-insecure-static-crypto` to get around this. It starts an unencrypted tunnel that connects to nothing.
+
+The `.ovpn` file is empty or incomplete. Check it with `ls -l file.ovpn`, then download it again from your lab platform. Do not use `--allow-deprecated-insecure-static-crypto` to get around this. It starts an unencrypted tunnel that connects to nothing.
 
 **Wrong interface shown (several VPNs active)**
+
 ```bash
 ./install.sh --interface tun1
 ```
 
 **Settings reverted after a panel restart**
+
 Run `./install.sh` again. It always stops the panel before saving.
 
 ---
@@ -207,8 +229,8 @@ Run `./install.sh` again. It always stops the panel before saving.
 ```
 ~/.local/bin/vpn-status                                    indicator script
 ~/.local/share/icons/hicolor/scalable/apps/
-    ├── vpn-indicator-on.svg                               connected icon
-    └── vpn-indicator-off.svg                              disconnected icon
+    vpn-indicator-on.svg                                   connected icon
+    vpn-indicator-off.svg                                  disconnected icon
 ~/.config/vpn-indicator/config                             user settings
 ~/.config/vpn-indicator/state                              install state (for uninstall)
 ```
@@ -221,8 +243,8 @@ Run `./install.sh` again. It always stops the panel before saving.
 ```bash
 #!/usr/bin/env bash
 # ============================================================
-#  vpn-indicator — VPN IP indicator for the Kali / XFCE panel
-#  Version 1.0.0 · MIT License
+#  vpn-indicator - VPN IP indicator for the Kali / XFCE panel
+#  Version 1.1.0 - MIT License
 #
 #  Shows the active VPN IP next to the network icon.
 #  Click to copy. Optional "VPN off" state.
@@ -231,7 +253,7 @@ Run `./install.sh` again. It always stops the panel before saving.
 # ============================================================
 set -euo pipefail
 
-readonly VERSION="1.0.0"
+readonly VERSION="1.1.0"
 readonly APP="vpn-indicator"
 readonly CFG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 readonly BIN="$HOME/.local/bin/vpn-status"
@@ -247,29 +269,32 @@ OPT_SHOW_OFF=""
 OPT_IFACE=""
 OPT_IFACE_SET=false
 OPT_PANEL="panel-1"
+OPT_FONT_SIZE=12
 OPT_UNINSTALL=false
 PANEL_STOPPED=false
+FONT=""
 
-# ── Output ───────────────────────────────────────────────────
+# -- Output ---------------------------------------------------
 if [[ -t 1 ]]; then
     B=$'\e[1m'; C=$'\e[1;36m'; G=$'\e[1;32m'; Y=$'\e[1;33m'; R=$'\e[1;31m'; N=$'\e[0m'
 else
     B=""; C=""; G=""; Y=""; R=""; N=""
 fi
 step() { printf '\n%s==>%s %s%s%s\n' "$C" "$N" "$B" "$*" "$N"; }
-ok()   { printf '  %s✓%s %s\n' "$G" "$N" "$*"; }
-warn() { printf '  %s!%s %s\n' "$Y" "$N" "$*" >&2; }
-die()  { printf '\n%s✗ error:%s %s\n' "$R" "$N" "$*" >&2; exit 1; }
+ok()   { printf '    %s[ok]%s   %s\n' "$G" "$N" "$*"; }
+warn() { printf '    %s[warn]%s %s\n' "$Y" "$N" "$*" >&2; }
+die()  { printf '\n%s[error]%s %s\n' "$R" "$N" "$*" >&2; exit 1; }
 
 usage() {
     cat <<EOF
-$APP $VERSION — VPN IP indicator for the Kali / XFCE panel
+$APP $VERSION - VPN IP indicator for the Kali / XFCE panel
 
 Usage: ./install.sh [options]
 
 Options:
   --show-off          Show a "VPN off" state when disconnected
   --hide-off          Hide the widget when disconnected (default)
+  --font-size N       Font size in points (default: 12)
   --interface IFACE   Watch a specific interface, or "auto"
   --panel ID          Panel for a new widget if none exists (default: panel-1)
   --uninstall         Remove $APP and restore the original widget
@@ -277,11 +302,13 @@ Options:
 EOF
 }
 
-# ── Arguments ────────────────────────────────────────────────
+# -- Arguments ------------------------------------------------
 while (( $# )); do
     case "$1" in
         --show-off)  OPT_SHOW_OFF=true ;;
         --hide-off)  OPT_SHOW_OFF=false ;;
+        --font-size) [[ "${2:-}" =~ ^[0-9]+$ ]] || die "--font-size needs a number"
+                     OPT_FONT_SIZE="$2"; shift ;;
         --interface) [[ $# -ge 2 ]] || die "--interface needs a value"
                      OPT_IFACE="$2"; OPT_IFACE_SET=true; shift ;;
         --panel)     [[ $# -ge 2 ]] || die "--panel needs a value"
@@ -294,7 +321,7 @@ while (( $# )); do
 done
 [[ "$OPT_IFACE" == "auto" ]] && OPT_IFACE=""
 
-# ── xfconf helpers ───────────────────────────────────────────
+# -- xfconf helpers -------------------------------------------
 xq()   { xfconf-query -c xfce4-panel "$@"; }
 xget() { xq -p "$1" 2>/dev/null; }
 xset() {   # path type value
@@ -305,7 +332,20 @@ xset() {   # path type value
     fi
 }
 
-# ── Panel lifecycle ──────────────────────────────────────────
+# -- System font ----------------------------------------------
+# Reads the desktop UI font (e.g. "Cantarell 11") and returns the
+# family name only, without size or style words.
+system_font_family() {
+    local f
+    f="$(xfconf-query -c xsettings -p /Gtk/FontName 2>/dev/null || true)"
+    [[ -n "$f" ]] || f="$(gsettings get org.gnome.desktop.interface font-name 2>/dev/null | tr -d "'" || true)"
+    [[ -n "$f" ]] || f="Sans 10"
+    f="$(sed -E 's/[[:space:]]+[0-9.]+$//' <<<"$f")"
+    f="$(sed -E 's/([[:space:]]+(Regular|Medium|Bold|Semi-?Bold|Demi-?Bold|Light|Extra-?Light|Thin|Black|Heavy|Book|Italic|Oblique|Condensed))+$//I' <<<"$f")"
+    printf '%s' "${f:-Sans}"
+}
+
+# -- Panel lifecycle ------------------------------------------
 # A running panel writes its settings back on exit, so it must be
 # stopped before any setting is changed.
 stop_panel() {
@@ -329,7 +369,7 @@ start_panel() {
 on_exit() { [[ "$PANEL_STOPPED" == true ]] && start_panel; return 0; }
 trap on_exit EXIT
 
-# ── Plugin discovery & management ────────────────────────────
+# -- Plugin discovery and management --------------------------
 genmon_ids() {
     xq -l -v 2>/dev/null \
         | awk '$1 ~ /^\/plugins\/plugin-[0-9]+$/ && $2 == "genmon" { sub(/.*-/, "", $1); print $1 }'
@@ -344,7 +384,7 @@ plugin_cmd() {
     printf '%s' "$v"
 }
 
-find_plugin() {   # pattern → first genmon plugin whose command matches
+find_plugin() {   # pattern -> first genmon plugin whose command matches
     local pattern="$1" id
     for id in $(genmon_ids); do
         if [[ "$(plugin_cmd "$id")" == *"$pattern"* ]]; then
@@ -390,25 +430,27 @@ configure_plugin() {
     xset "$p/use-label"         bool   false
     xset "$p/update-period"     int    1000
     xset "$p/enable-single-row" bool   true
-    # Legacy genmon (rc file) — ignored by xfconf-based versions
+    xset "$p/font"              string "$FONT"
+    # Legacy genmon (rc file), ignored by xfconf-based versions
     mkdir -p "$RC_DIR"
     if [[ -f "$RC_DIR/genmon-$id.rc" && ! -f "$CONF_DIR/genmon-$id.rc.bak" ]]; then
         cp "$RC_DIR/genmon-$id.rc" "$CONF_DIR/genmon-$id.rc.bak"
     fi
-    printf 'Command=%s\nUseLabel=0\nText=\nUpdatePeriod=1000\nEnableSingleRow=1\n' \
-        "$BIN" > "$RC_DIR/genmon-$id.rc"
+    printf 'Command=%s\nUseLabel=0\nText=\nUpdatePeriod=1000\nEnableSingleRow=1\nFont=%s\n' \
+        "$BIN" "$FONT" > "$RC_DIR/genmon-$id.rc"
 }
 
-save_state() {   # id created original_command
+save_state() {   # id created original_command original_font
     {
-        echo "# $APP install state — used by --uninstall"
+        echo "# $APP install state, used by --uninstall"
         printf 'PLUGIN_ID=%q\n'        "$1"
         printf 'CREATED=%q\n'          "$2"
         printf 'ORIGINAL_COMMAND=%q\n' "$3"
+        printf 'ORIGINAL_FONT=%q\n'    "$4"
     } > "$STATE"
 }
 
-# ── Checks ───────────────────────────────────────────────────
+# -- Checks ---------------------------------------------------
 preflight() {
     [[ $EUID -ne 0 ]] \
         || die "Run as your normal user, not with sudo (sudo is only used for packages)."
@@ -432,7 +474,7 @@ install_deps() {
     fi
 }
 
-# ── Files ────────────────────────────────────────────────────
+# -- Files ----------------------------------------------------
 write_icons() {
     rm -f "$ICON_DIR"/vpn-shield-connected.svg "$ICON_DIR"/vpn-shield-disconnected.svg
 
@@ -463,7 +505,7 @@ write_script() {
     cat > "$BIN" <<'SCRIPT'
 #!/usr/bin/env bash
 # ------------------------------------------------------------
-#  vpn-status — part of vpn-indicator
+#  vpn-status - part of vpn-indicator
 #  Prints XFCE Generic Monitor markup for the active VPN.
 # ------------------------------------------------------------
 set -uo pipefail
@@ -593,16 +635,17 @@ EOF
     return 0
 }
 
-# ── Install ──────────────────────────────────────────────────
+# -- Install --------------------------------------------------
 summary() {
     local show iface
     show="$(sed -n 's/^SHOW_WHEN_OFF=//p' "$CONF")"
     iface="$(sed -n 's/^INTERFACE=//p' "$CONF")"
-    printf '\n%s✓ %s %s installed%s\n\n' "$G" "$APP" "$VERSION" "$N"
+    printf '\n%s%s %s installed%s\n\n' "$G" "$APP" "$VERSION" "$N"
     printf '  %-15s %s\n' \
         "Widget"        "plugin-$1" \
         "Script"        "$BIN" \
         "Config"        "$CONF" \
+        "Font"          "$FONT" \
         "Show when off" "$show" \
         "Interface"     "${iface:-auto}"
     printf '\n  Current output:\n'
@@ -618,31 +661,34 @@ do_install() {
 
     step "Installing files"
     mkdir -p "$(dirname "$BIN")" "$ICON_DIR" "$CONF_DIR"
-    write_icons;  ok "Icons   → $ICON_DIR"
-    write_script; ok "Script  → $BIN"
-    write_config; ok "Config  → $CONF"
+    write_icons;  ok "Icons   -> $ICON_DIR"
+    write_script; ok "Script  -> $BIN"
+    write_config; ok "Config  -> $CONF"
+    FONT="$(system_font_family) Bold $OPT_FONT_SIZE"
+    ok "Font    -> $FONT"
 
     step "Configuring panel"
     stop_panel
-    local id created=false original=""
+    local id created=false original="" original_font=""
     id="$(find_plugin vpn-status)"
     if [[ -n "$id" ]]; then
         ok "Updating existing widget (plugin-$id)"
         if [[ ! -f "$STATE" ]]; then
             [[ -f "$KALI_WIDGET" ]] && original="$KALI_WIDGET"
-            save_state "$id" false "$original"
+            save_state "$id" false "$original" ""
         fi
     else
         id="$(find_plugin xfce4-panel-genmon-vpnip)"
         if [[ -n "$id" ]]; then
             original="$(plugin_cmd "$id")"
+            original_font="$(xget "/plugins/plugin-$id/font" || true)"
             ok "Replacing Kali's built-in VPN widget (plugin-$id)"
         else
             id="$(create_plugin "$OPT_PANEL")"
             created=true
             ok "Added a new widget to $OPT_PANEL (plugin-$id)"
         fi
-        save_state "$id" "$created" "$original"
+        save_state "$id" "$created" "$original" "$original_font"
     fi
     configure_plugin "$id"
     start_panel
@@ -652,14 +698,14 @@ do_install() {
     summary "$id"
 }
 
-# ── Uninstall ────────────────────────────────────────────────
+# -- Uninstall ------------------------------------------------
 do_uninstall() {
     step "Uninstalling $APP"
     command -v xfconf-query >/dev/null 2>&1 || die "xfconf-query not found."
     stop_panel
 
     if [[ -f "$STATE" ]]; then
-        local PLUGIN_ID="" CREATED="" ORIGINAL_COMMAND=""
+        local PLUGIN_ID="" CREATED="" ORIGINAL_COMMAND="" ORIGINAL_FONT=""
         # shellcheck source=/dev/null
         source "$STATE"
         if [[ "$CREATED" == true ]]; then
@@ -669,6 +715,9 @@ do_uninstall() {
             if [[ -n "$ORIGINAL_COMMAND" ]]; then
                 xset "/plugins/plugin-$PLUGIN_ID/command" string "$ORIGINAL_COMMAND"
             fi
+            if [[ -n "$ORIGINAL_FONT" ]]; then
+                xset "/plugins/plugin-$PLUGIN_ID/font" string "$ORIGINAL_FONT"
+            fi
             if [[ -f "$CONF_DIR/genmon-$PLUGIN_ID.rc.bak" ]]; then
                 cp "$CONF_DIR/genmon-$PLUGIN_ID.rc.bak" "$RC_DIR/genmon-$PLUGIN_ID.rc"
             else
@@ -677,7 +726,7 @@ do_uninstall() {
             ok "Restored original widget (plugin-$PLUGIN_ID)"
         fi
     else
-        warn "No install state found — panel widget left unchanged"
+        warn "No install state found, panel widget left unchanged"
     fi
 
     rm -f "$BIN" "$ICON_DIR/vpn-indicator-on.svg" "$ICON_DIR/vpn-indicator-off.svg"
@@ -686,10 +735,10 @@ do_uninstall() {
 
     start_panel
     PANEL_STOPPED=false
-    printf '\n%s✓ %s removed%s\n\n' "$G" "$APP" "$N"
+    printf '\n%s%s removed%s\n\n' "$G" "$APP" "$N"
 }
 
-# ── Main ─────────────────────────────────────────────────────
+# -- Main -----------------------------------------------------
 if [[ "$OPT_UNINSTALL" == true ]]; then
     do_uninstall
 else
@@ -698,4 +747,3 @@ fi
 ```
 <!-- install.sh:end -->
 
----
