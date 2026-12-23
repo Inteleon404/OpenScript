@@ -2,8 +2,10 @@
 
 VPN IP in the XFCE panel next to the network icon. Click to copy.
 
-- VPN on: green shield + IP
-- VPN off: grey shield only (or hidden with `--hide`)
+- VPN on: system VPN icon + IP
+- VPN off: system VPN-off icon only (or hidden with `--hide`)
+
+Icons come from your current icon theme.
 
 ## Install / update
 
@@ -54,6 +56,7 @@ Restores Kali's original VPN widget.
 ## Fixes
 
 - **Nothing shows:** run `ipify`. If it prints markup, run `./install.sh` again.
+- **Icon is broken or blank:** your icon theme lacks it. List what you have with `find /usr/share/icons -name '*vpn*'`, then change `ICON_ON` / `ICON_OFF` in `install.sh` and re-run it.
 - **Shows `(genmon)`:** right-click > Properties > untick Label.
 - **OpenVPN `No tls-client or tls-server` error:** the `.ovpn` is empty. Check with `ls -l`, then re-download it. Never use `--allow-deprecated-insecure-static-crypto`.
 - **Kali's widget shows `VPN: XXX`:** OpenVPN 2.7 DCO. Ipify fixes it, or use `openvpn --disable-dco`.
@@ -75,7 +78,7 @@ Restores Kali's original VPN widget.
 set -euo pipefail
 
 BIN="$HOME/.local/bin/ipify"
-ICONS="$HOME/.local/share/icons/hicolor/scalable/apps"
+ICONS="$HOME/.local/share/icons/hicolor/scalable/apps"   # only used to remove old custom icons
 CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ipify"
 CONF="$CONF_DIR/config"
 STATE="$CONF_DIR/state"
@@ -140,29 +143,6 @@ system_font() {
 }
 
 # -- Files ----------------------------------------------------
-write_icons() {
-    cat > "$ICONS/ipify-on.svg" <<'SVG'
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <path d="M12 2.75 5 5.5v5.25c0 4.4 2.95 8.3 7 9.95 4.05-1.65 7-5.55 7-9.95V5.5z"
-        fill="none" stroke="#f0f0f0" stroke-width="1.75" stroke-linejoin="round"/>
-  <path d="M10.5 11V9.75a1.5 1.5 0 0 1 3 0V11"
-        fill="none" stroke="#f0f0f0" stroke-width="1.5" stroke-linecap="round"/>
-  <rect x="9.25" y="11" width="5.5" height="4.25" rx="0.9" fill="#f0f0f0"/>
-  <circle cx="18.75" cy="18.75" r="3.4" fill="#22c55e" stroke="#1a1b26" stroke-width="1.5"/>
-</svg>
-SVG
-    cat > "$ICONS/ipify-off.svg" <<'SVG'
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <path d="M12 2.75 5 5.5v5.25c0 4.4 2.95 8.3 7 9.95 4.05-1.65 7-5.55 7-9.95V5.5z"
-        fill="none" stroke="#9ca3af" stroke-width="1.75" stroke-linejoin="round"/>
-  <path d="M10.5 11V9.75a1.5 1.5 0 0 1 2.9-.55"
-        fill="none" stroke="#9ca3af" stroke-width="1.5" stroke-linecap="round"/>
-  <rect x="9.25" y="11" width="5.5" height="4.25" rx="0.9" fill="#9ca3af"/>
-  <circle cx="18.75" cy="18.75" r="3.4" fill="#ef4444" stroke="#1a1b26" stroke-width="1.5"/>
-</svg>
-SVG
-}
-
 write_script() {
     cat > "$BIN" <<'SCRIPT'
 #!/usr/bin/env bash
@@ -173,6 +153,8 @@ write_script() {
 set -uo pipefail
 
 SELF="$(readlink -f "$0")"
+ICON_ON="network-vpn-symbolic"                 # from the system icon theme
+ICON_OFF="network-vpn-disconnected-symbolic"
 HIDE_WHEN_OFF=false
 INTERFACE=""
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/ipify/config"
@@ -204,11 +186,11 @@ case "$mode" in
     copy)
         [[ -n "$addr" ]] || exit 1
         printf '%s' "$addr" | xclip -selection clipboard
-        notify-send -a Ipify -i ipify-on -t 2000 "VPN IP copied" "$addr ($iface)" 2>/dev/null || true
+        notify-send -a Ipify -i "$ICON_ON" -t 2000 "VPN IP copied" "$addr ($iface)" 2>/dev/null || true
         ;;
     panel)
         if [[ -n "$addr" ]]; then
-            echo "<icon>ipify-on</icon>"
+            echo "<icon>$ICON_ON</icon>"
             echo "<txt><span font_weight=\"bold\"> $addr</span></txt>"
             printf '<tool>VPN connected\nInterface: %s\nAddress: %s\n\nClick to copy</tool>\n' "$iface" "$cidr"
             echo "<txtclick>$SELF --copy $iface</txtclick>"
@@ -216,7 +198,7 @@ case "$mode" in
         elif [[ "$HIDE_WHEN_OFF" == true ]]; then
             echo "<txt></txt>"
         else
-            echo "<icon>ipify-off</icon>"
+            echo "<icon>$ICON_OFF</icon>"
             echo "<txt></txt>"
             echo "<tool>VPN disconnected</tool>"
         fi
@@ -253,8 +235,8 @@ do_install() {
     done
     (( ${#missing[@]} )) && sudo apt-get install -y "${missing[@]}"
 
-    mkdir -p "$(dirname "$BIN")" "$ICONS" "$CONF_DIR"
-    write_icons; write_script; write_config
+    mkdir -p "$(dirname "$BIN")" "$CONF_DIR"
+    write_script; write_config
     ok "files installed"
 
     local font id
@@ -278,7 +260,8 @@ do_install() {
     xset "$p/font"          string "$font"
 
     # leftovers from older versions
-    rm -f "$HOME/.local/bin/vpn-status" "$ICONS"/vpn-indicator-*.svg "$ICONS"/vpn-shield-*.svg \
+    rm -f "$HOME/.local/bin/vpn-status" "$ICONS/ipify-on.svg" "$ICONS/ipify-off.svg" \
+          "$ICONS"/vpn-indicator-*.svg "$ICONS"/vpn-shield-*.svg \
           "${XDG_CONFIG_HOME:-$HOME/.config}/xfce4/panel/genmon-$id.rc"
     rm -rf "${XDG_CONFIG_HOME:-$HOME/.config}/vpn-indicator"
 
@@ -306,4 +289,3 @@ do_uninstall() {
 
 if [[ "$UNINSTALL" == true ]]; then do_uninstall; else do_install; fi
 ```
-<!-- install.sh:end -->
